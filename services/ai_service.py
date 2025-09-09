@@ -169,31 +169,59 @@ class AIService:
             news_sentiment = aggregated_data.get('news_sentiment', {})
             candles_data = aggregated_data.get('candles', {})
 
-            # Define structured output schema for trading recommendation
+            # Define structured output schema for options trading recommendation
             response_format = {
                 "type": "json_schema",
                 "json_schema": {
-                    "name": "trading_recommendation",
+                    "name": "options_trading_recommendation",
                     "strict": True,
                     "schema": {
                         "type": "object",
                         "properties": {
                             "technical_recommendation": {
                                 "type": "string",
-                                "enum": ["Buy", "Sell", "Hold"],
-                                "description": "Primary trading recommendation based on technical and sentiment analysis"
+                                "enum": ["Buy Call", "Buy Put", "Sell Call", "Sell Put", "Hold"],
+                                "description": "Primary options trading recommendation"
+                            },
+                            "option_type": {
+                                "type": "string",
+                                "enum": ["Call", "Put", "Both"],
+                                "description": "Type of options recommendation"
+                            },
+                            "strike_price": {
+                                "type": "number",
+                                "description": "Recommended strike price for the option"
+                            },
+                            "expiration_date": {
+                                "type": "string",
+                                "description": "Recommended expiration date (YYYY-MM-DD format)"
+                            },
+                            "option_price": {
+                                "type": "number",
+                                "description": "Expected option price at entry"
+                            },
+                            "delta": {
+                                "type": "number",
+                                "minimum": -1,
+                                "maximum": 1,
+                                "description": "Expected delta of the option"
+                            },
+                            "implied_volatility": {
+                                "type": "number",
+                                "minimum": 0,
+                                "description": "Expected implied volatility"
                             },
                             "entry_price": {
                                 "type": "number",
-                                "description": "Recommended entry price for the trade"
+                                "description": "Current stock price for reference"
                             },
                             "stop_loss": {
                                 "type": "number",
-                                "description": "Stop loss price to limit downside risk"
+                                "description": "Stop loss price for the underlying stock"
                             },
                             "target_price": {
                                 "type": "number",
-                                "description": "Target price for taking profits"
+                                "description": "Target price for the underlying stock"
                             },
                             "confidence_score": {
                                 "type": "number",
@@ -224,9 +252,9 @@ class AIService:
                             }
                         },
                         "required": [
-                            "technical_recommendation", "entry_price", "stop_loss", 
-                            "target_price", "confidence_score", "reasoning", 
-                            "key_factors", "risk_assessment", "time_horizon"
+                            "technical_recommendation", "option_type", "strike_price", "expiration_date", 
+                            "option_price", "delta", "implied_volatility", "entry_price", "stop_loss", "target_price", 
+                            "confidence_score", "reasoning", "key_factors", "risk_assessment", "time_horizon"
                         ],
                         "additionalProperties": False
                     }
@@ -237,23 +265,29 @@ class AIService:
             messages = [
                 {
                     "role": "system",
-                    "content": "You are an expert day trader with extensive experience in technical analysis and market sentiment evaluation. Analyze the provided data to generate precise trading recommendations based on price action, technical indicators, and market sentiment."
+                    "content": "You are an expert options trader with extensive experience in options strategies, Greeks analysis, and volatility trading. Analyze the provided data to generate precise options trading recommendations including calls and puts based on price action, technical indicators, market sentiment, and implied volatility. Consider factors like delta, theta decay, implied volatility levels, and time to expiration."
                 },
                 {
                     "role": "user",
-                    "content": f"""Analyze the following data for ticker {ticker} and provide a trading recommendation:
+                    "content": f"""Analyze the following data for ticker {ticker} and provide an OPTIONS trading recommendation:
 
 Technical Data (candles): {json.dumps(candles_data)}
 
 Sentiment Analysis: {json.dumps(news_sentiment)}
 
-Analysis Steps:
-1. Group candles by timeframe (1m, 15m, 1h)
-2. Use 1m and 15m action + indicators (RSI, MACD, trendiness) for optimal entry
-3. Confirm trend with 1h data
-4. Factor in sentiment to refine the Buy/Sell/Hold call
+Options Analysis Steps:
+1. Analyze current stock price and volatility patterns
+2. Determine if bullish (calls) or bearish (puts) bias based on technicals and sentiment
+3. Select appropriate strike price based on support/resistance levels and price targets
+4. Choose expiration date considering time decay (theta) and market timing
+5. Consider implied volatility levels for optimal entry timing
+6. Factor in delta for position sizing and risk management
+7. Assess risk/reward ratio for the options trade
+8. Group candles by timeframe (1m, 15m, 1h) for entry timing
+9. Use 1m and 15m action + indicators (RSI, MACD, trendiness) for optimal entry
+10. Confirm trend with 1h data
 
-Provide a comprehensive trading recommendation based on this analysis."""
+Provide a comprehensive options trading recommendation including call/put selection, strike price, expiration, expected option pricing, and Greeks analysis."""
                 }
             ]
             
@@ -264,6 +298,12 @@ Provide a comprehensive trading recommendation based on this analysis."""
             
             return TradingRecommendation(
                 technical_recommendation=response['technical_recommendation'],
+                option_type=response['option_type'],
+                strike_price=response['strike_price'],
+                expiration_date=response['expiration_date'],
+                option_price=response['option_price'],
+                delta=response['delta'],
+                implied_volatility=response['implied_volatility'],
                 entry_price=response['entry_price'],
                 stop_loss=response['stop_loss'],
                 target_price=response['target_price'],
@@ -336,6 +376,12 @@ Provide a comprehensive trading recommendation based on this analysis."""
         return TradingRecommendation(
             ticker=ticker,
             technical_recommendation='Hold',
+            option_type='Both',
+            strike_price=0.0,
+            expiration_date='2024-12-31',
+            option_price=0.0,
+            delta=0.0,
+            implied_volatility=0.0,
             entry_price=0.0,
             stop_loss=0.0,
             target_price=0.0,

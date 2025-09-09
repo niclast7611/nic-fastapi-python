@@ -49,17 +49,37 @@ class NewsSentimentAnalysis(BaseModel):
 
 class TradingRecommendation(BaseModel):
     """Trading recommendation from AI analysis."""
-    technical_recommendation: Literal["Buy", "Sell", "Hold"] = Field(
-        description="Primary trading recommendation based on technical and sentiment analysis"
+    technical_recommendation: Literal["Buy Call", "Buy Put", "Sell Call", "Sell Put", "Hold"] = Field(
+        description="Primary options trading recommendation"
+    )
+    option_type: Literal["Call", "Put", "Both"] = Field(
+        description="Type of options recommendation"
+    )
+    strike_price: float = Field(
+        description="Recommended strike price for the option"
+    )
+    expiration_date: str = Field(
+        description="Recommended expiration date (YYYY-MM-DD format)"
+    )
+    option_price: float = Field(
+        description="Expected option price at entry"
+    )
+    delta: Optional[float] = Field(
+        ge=-1.0, le=1.0,
+        description="Expected delta of the option"
+    )
+    implied_volatility: Optional[float] = Field(
+        ge=0.0,
+        description="Expected implied volatility"
     )
     entry_price: float = Field(
-        description="Recommended entry price for the trade"
+        description="Current stock price for reference"
     )
     stop_loss: float = Field(
-        description="Stop loss price to limit downside risk"
+        description="Stop loss price for the underlying stock"
     )
     target_price: float = Field(
-        description="Target price for taking profits"
+        description="Target price for the underlying stock"
     )
     confidence_score: float = Field(
         ge=0.0, le=1.0,
